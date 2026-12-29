@@ -7,6 +7,7 @@ _TEXT = {
         "mains": "Grid power is back and the generator is still running.",
         "discharge": "No grid. The battery is discharging while the generator runs. Check the AC input.",
         "unstable": "Generator frequency variation exceeds the configured limit.",
+        "overload": "Generator load exceeds the configured limit. Check the load.",
         "oil": "Oil service is due.",
         "plug": "Spark plug service is due.",
         "run": "Runtime", "battery": "Battery", "total": "Engine hours",
@@ -17,6 +18,7 @@ _TEXT = {
         "mains": "Мережа є, а генератор досі працює.",
         "discharge": "Мережі немає. Генератор працює, але АКБ розряджається. Перевірте вхід інвертора.",
         "unstable": "Коливання частоти генератора перевищує заданий поріг.",
+        "overload": "Перевищено поріг навантаження генератора. Перевірте навантаження.",
         "oil": "Час замінити оливу.",
         "plug": "Час замінити свічки запалювання.",
         "run": "Час роботи", "battery": "Заряд АКБ", "total": "Мотогодини",
@@ -27,6 +29,7 @@ _TEXT = {
         "mains": "Сеть есть, а генератор всё ещё работает.",
         "discharge": "Сети нет. Генератор работает, но АКБ разряжается. Проверьте вход инвертора.",
         "unstable": "Разброс частоты генератора превышает заданный порог.",
+        "overload": "Превышен порог нагрузки генератора. Проверьте нагрузку.",
         "oil": "Пора заменить масло.",
         "plug": "Пора заменить свечи зажигания.",
         "run": "Время работы", "battery": "Заряд АКБ", "total": "Моточасы",
@@ -47,4 +50,8 @@ def message(language, data):
             lines.append(f"{text['battery']}: {data['soc']:g}%")
         if kind in ("mains", "discharge", "unstable") and data["frequency"] is not None:
             lines.append(f"{data['frequency']:g} Hz")
+        if kind == "overload":
+            lines.append(
+                f"{data['watts']:.0f} / {data['rated_watts']:g} W ({data['load_percent']:.1f}%)"
+            )
     return "\n".join(lines)

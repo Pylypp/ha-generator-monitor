@@ -1,0 +1,8 @@
+title: Generator Monitor
+views:
+  - title: Generator
+    path: generator
+    icon: mdi:engine
+    type: panel
+    cards:
+      - type: custom:generator-monitor-card

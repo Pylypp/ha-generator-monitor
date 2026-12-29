@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from custom_components.generator_monitor.const import DOMAIN, SOURCES
-from custom_components.generator_monitor.engine import Settings
+from custom_components.generator_monitor.engine import FUELS, Settings
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENT = ROOT / "custom_components" / DOMAIN
@@ -44,6 +44,13 @@ def test_hacs_package():
             icon.verify()
 
 
+def test_dashboard_uses_bundled_card():
+    config = yaml.safe_load((ROOT / "examples" / "dashboard.yaml").read_text())
+    card = config["views"][0]["cards"][0]["type"]
+    assert card == "custom:generator-monitor-card"
+    assert (COMPONENT / f"{card.split(':')[1]}.js").is_file()
+
+
 @pytest.mark.parametrize("locale", ["en", "uk", "ru"])
 def test_translation_keys(locale):
     labels = load(COMPONENT / "translations" / f"{locale}.json")
@@ -52,10 +59,13 @@ def test_translation_keys(locale):
         assert set(inputs) == {*SOURCES, "name", "threshold", "notify"}
         assert all(inputs.values())
     assert set(labels["options"]["step"]["init"]["data"]) == set(asdict(Settings()))
+    assert set(labels["selector"]["fuel"]["options"]) == set(FUELS)
     for domain, keys in {
         "sensor": {"total", "run", "last_start", "oil_left", "plug_left", "oil_date",
-                   "plug_date", "span", "power"},
-        "binary_sensor": {"running", "oil_due", "plug_due", "unstable"},
+                   "plug_date", "span", "power", "frequency", "average", "peak", "load",
+                   "energy", "run_energy", "starts", "starts_day", "starts_month",
+                   "starts_year", "services", "fuel", "run_fuel", "fuel_cost", "run_fuel_cost"},
+        "binary_sensor": {"running", "oil_due", "plug_due", "unstable", "overload"},
         "button": {"oil", "plug"},
         "number": {"meter", "oil_hours", "plug_hours"},
     }.items():

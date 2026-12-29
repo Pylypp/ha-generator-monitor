@@ -22,6 +22,11 @@ class GeneratorEntity(Entity):
             identifiers={(DOMAIN, entry.entry_id)}, name=entry.title
         )
 
+    @property
+    def extra_state_attributes(self):
+        # Stable grouping for the bundled card, even after HA entity renames.
+        return {"generator_monitor": self.runtime.entry.entry_id, "metric": self.key}
+
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
         self.async_on_remove(

@@ -3,13 +3,17 @@
 from datetime import timedelta
 import logging
 from math import isfinite
+from pathlib import Path
 
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.event import (
+    async_track_state_change_event, async_track_time_change, async_track_time_interval,
+)
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import PowerConverter
@@ -20,6 +24,18 @@ from .messages import message
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NUMBER)
+CARD_URL = "/generator_monitor/generator-monitor-card.js"
+
+
+async def async_setup(hass: HomeAssistant, config) -> bool:
+    """Serve only the bundled module. Do not rewrite any Lovelace dashboard."""
+    if "frontend" in hass.config.components:
+        from homeassistant.components.frontend import add_extra_js_url
+
+        path = Path(__file__).with_name("generator-monitor-card.js")
+        await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(path), False)])
+        add_extra_js_url(hass, CARD_URL)
+    return True
 
 
 def _storage(hass, entry):
@@ -33,7 +49,7 @@ class Runtime:
         self.hass = hass
         self.entry = entry
         self.store = store
-        self.monitor = Monitor(Settings(**entry.options), saved)
+        self.monitor = Monitor(Settings(**entry.options), saved, dt_util.get_default_time_zone())
         self.signal = f"{DOMAIN}_{entry.entry_id}"
         self._last_save = 0
         self._saved = saved
@@ -86,7 +102,9 @@ class Runtime:
         previous_cycle = engine.meter.in_cycle
         grid = {"on": True, "off": False}.get(self.state("grid"))
         frequency = self.numeric("frequency")
-        alerts = engine.update(now, self.running(), grid, self.numeric("discharge"), frequency)
+        alerts = engine.update(
+            now, self.running(), grid, self.numeric("discharge"), frequency, self.power,
+        )
         changed = (
             previous != engine.running
             or previous_cycle != engine.meter.in_cycle
@@ -108,6 +126,9 @@ class Runtime:
                 "hours": round(engine.meter.hours, 2),
                 "soc": self.numeric("soc"),
                 "frequency": frequency,
+                "watts": engine.power,
+                "load_percent": engine.load,
+                "rated_watts": engine.settings.rated_watts,
             }
             self.hass.bus.async_fire(EVENT_ALERT, data)
             if targets := self.entry.data.get("notify"):
@@ -141,6 +162,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     sources = {entry.data[key] for key in SOURCES if key in entry.data}
     entry.async_on_unload(async_track_state_change_event(hass, sources, runtime.refresh))
     entry.async_on_unload(async_track_time_interval(hass, runtime.tick, timedelta(seconds=10)))
+    entry.async_on_unload(
+        async_track_time_change(hass, runtime.refresh, hour=0, minute=0, second=0)
+    )
     runtime.refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

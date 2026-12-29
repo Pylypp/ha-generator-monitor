@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generator Monitor · Demo</title>
+<style>
+  body { margin: 0; padding: 16px; background: #e9eff3; }
+  generator-monitor-card { max-width: 780px; margin: auto; border-radius: 18px;
+    overflow: hidden; box-shadow: 0 2px 10px #13304915; }
+</style>
+<generator-monitor-card></generator-monitor-card>
+<script src="../custom_components/generator_monitor/generator-monitor-card.js"></script>
+<script>
+  // Synthetic entities, no Home Assistant connection or credentials.
+  const params = new URLSearchParams(location.search);
+  const states = {};
+  function add(metric, state, unit, attrs={}) {
+    const domain = typeof state === "string" ? "binary_sensor" : "sensor";
+    const entity_id = `${domain}.demo_${metric}`;
+    states[entity_id] = {entity_id, state:String(state), attributes:{
+      generator_monitor:"demo", metric, unit_of_measurement:unit, ...attrs,
+    }};
+  }
+  add("total",148.5,"h",{name:"Backup generator",rated_watts:4000,overload_percent:100,
+                         oil_interval:100,plug_interval:300,fuel:"natural_gas"});
+  add("running","on");
+  add("run",135,"min");
+  add("power",2760,"W");
+  add("overload","off");
+  add("load",69,"%");
+  add("run_energy",5.4,"kWh");
+  add("energy",310.84,"kWh");
+  add("average",2400,"W");
+  add("peak",3240,"W");
+  add("frequency",50.1,"Hz");
+  add("span",0.6,"Hz");
+  add("run_fuel",2.7,"m³");
+  add("fuel",178.2,"m³");
+  add("run_fuel_cost",21.6,"UAH");
+  add("fuel_cost",1425.6,"UAH");
+  add("oil_left",51.5,"h");
+  add("plug_left",151.5,"h");
+  add("services",1,null,{records:[{time:Date.UTC(2026,0,3)/1000,part:"oil",hours:100}]});
+  add("starts_day",1);
+  add("starts_month",12);
+  add("starts_year",47);
+  const runs = [165,90,120].map((minutes,i) => {
+    const start = Date.UTC(2026,1,12-i,8+i,15)/1000;
+    const seconds = minutes*60;
+    const quantity = 1.2*minutes/60;
+    return {start, end:start+seconds, seconds, measured_seconds:seconds,
+      kwh:2.4*minutes/60, average_w:2400,peak_w:3120+i*90,
+      fuels:{natural_gas:{quantity,cost:quantity*8}}};
+  });
+  add("starts",47,null,{runs});
+  const card = document.querySelector("generator-monitor-card");
+  const language = ["uk","ru","en"].find(l => l === params.get("lang")) || "en";
+  card.setConfig({});
+  card.hass = {language,states,config:{currency:"UAH",time_zone:"UTC"}};
+  const tab = ["overview","graphs","history","service"].find(k => k === params.get("tab")) || "overview";
+  card.shadowRoot.querySelector(`[data-tab="${tab}"]`).click();
+  card.shadowRoot.activeElement?.blur();
+  // The static renderer can also check for clipping, missing data and broken tabs.
+  const root = card.shadowRoot;
+  const ok = root.querySelector(".badge.on") && root.textContent.includes("2:15")
+    && root.querySelectorAll(".log .record").length === {overview:0,graphs:0,history:3,service:1}[tab]
+    && !root.textContent.includes("undefined") && !root.textContent.includes("NaN")
+    && [...root.querySelectorAll("button,section,header")].every(e => e.scrollWidth <= e.clientWidth+1);
+  document.body.dataset.result = ok ? "pass" : "fail";
+  document.body.dataset.height = document.body.offsetHeight;
+  if (params.has("test")) {
+    // Exercise the HA boundary without loading any external frontend code.
+    const clicks = [];
+    card.addEventListener("hass-more-info", e => clicks.push(e.detail.entityId));
+    root.querySelector('[data-key="power"]').click();
+    let config;
+    window.loadCardHelpers = async () => ({
+      createCardElement(options) {
+        config = options;
+        return document.createElement("div");
+      }
+    });
+    root.querySelector('[data-tab="graphs"]').click();
+    queueMicrotask(() => {
+      const ids = config?.entities.map(item => item.entity);
+      const graph = card.graph;
+      const power = "sensor.demo_power";
+      const next = {...states,[power]:{...states[power],state:"3078"}};
+      card.hass = {language,states:next};
+      const connected = graph && graph === card.graph && graph.hass.states === next;
+      const other = "sensor.second_meter";
+      card.hass = {language,states:{...next,[other]:{entity_id:other,state:"500",
+        attributes:{generator_monitor:"second",metric:"total",name:"Second & <test>"}}}};
+      card.setConfig({entity:other});
+      root.querySelector('[data-tab="overview"]').click();
+      const isolated = root.querySelector("h2").textContent === "Second & <test>"
+        && !root.querySelector('[data-key="power"]') && !root.querySelector("test");
+      document.body.dataset.behavior = clicks[0] === power && config?.type === "history-graph"
+        && config.hours_to_show === 24 && ids.join() === "sensor.demo_power,sensor.demo_frequency,sensor.demo_run"
+        && connected && isolated ? "pass" : "fail";
+    });
+  }
+</script>
+</html>

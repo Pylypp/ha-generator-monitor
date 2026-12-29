@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from homeassistant.components import frontend
 from homeassistant.config_entries import ConfigEntryState, SOURCE_USER
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResultType
@@ -11,6 +12,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
 from custom_components.generator_monitor.const import DOMAIN, EVENT_ALERT
+from custom_components.generator_monitor import CARD_URL
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("enable_custom_integrations")]
 
@@ -75,6 +77,8 @@ async def test_meter_controls_and_reload(hass):
     assert float(entity(hass, entry, "sensor", "oil_left").state) == 100
     assert entity(hass, entry, "binary_sensor", "oil_due").state == "off"
     assert entity(hass, entry, "binary_sensor", "plug_due").state == "on"
+    record = entity(hass, entry, "sensor", "services").attributes["records"][0]
+    assert record["hours"] == 502 and record["part"] == "oil"
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -149,3 +153,70 @@ async def test_two_generators_have_independent_meters(hass, freezer):
     assert entity(hass, b, "sensor", "run").state == "0"
     assert await hass.config_entries.async_unload(a.entry_id)
     assert await hass.config_entries.async_unload(b.entry_id)
+
+
+async def test_card_registered_once_with_frontend(hass):
+    changes = []
+    modules = frontend.UrlManager(lambda action, url: changes.append((action, url)), [])
+    hass.data[frontend.DATA_EXTRA_MODULE_URL] = modules
+    hass.config.components.add("frontend")
+    entry = await setup(hass)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert changes == [("added", CARD_URL)]
+    assert CARD_URL in modules.urls
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_energy_overload_fuel_and_dashboard_metadata(hass, freezer):
+    hass.states.async_set("sensor.hz", "50")
+    hass.states.async_set("sensor.ac", "2.5", {"unit_of_measurement": "kW"})
+    hass.states.async_set("sensor.selected", "Generator")
+    entry = await setup(hass, frequency="sensor.hz", power="sensor.ac",
+                        source="sensor.selected", notify=["notify.test"])
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    options = {key.schema: key.default() for key in flow["data_schema"].schema}
+    options.update(rated_watts=2000, fuel="natural_gas", fuel_price=8)
+    invalid = await hass.config_entries.options.async_configure(flow["flow_id"], options)
+    assert invalid["errors"] == {"fuel_rate": "needs_rate"}
+    options["fuel_rate"] = 1.2
+    await hass.config_entries.options.async_configure(flow["flow_id"], options)
+    await hass.async_block_till_done()
+
+    def sensor(key):
+        return entity(hass, entry, "sensor", key)
+
+    assert sensor("total").attributes["generator_monitor"] == entry.entry_id
+    assert sensor("total").attributes["rated_watts"] == 2000
+    assert sensor("load").attributes["metric"] == "load"
+    assert float(sensor("load").state) == 125
+    assert entity(hass, entry, "binary_sensor", "overload").state == "on"
+    calls = async_mock_service(hass, "notify", "send_message")
+    freezer.tick(timedelta(minutes=30))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert len(calls) == 1 and "125.0%" in calls[0].data["message"]
+    hass.states.async_set("sensor.selected", "Grid")
+    await hass.async_block_till_done()
+    assert float(sensor("load").state) == 0
+    freezer.tick(timedelta(minutes=30))
+    hass.states.async_set("sensor.hz", "0")
+    await hass.async_block_till_done()
+    assert float(sensor("average").state) == 1250
+    assert float(sensor("peak").state) == 2500
+    assert float(sensor("energy").state) == float(sensor("run_energy").state) == 1.25
+    assert sensor("energy").attributes["state_class"] == "total"
+    assert float(sensor("run_fuel").state) == 1.2
+    assert sensor("run_fuel").attributes["unit_of_measurement"] == "m³"
+    assert float(sensor("fuel_cost").state) == 9.6
+    assert sensor("fuel_cost").attributes["unit_of_measurement"] == hass.config.currency
+    freezer.tick(timedelta(minutes=11))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert float(sensor("energy").state) == 1.25
+    assert float(sensor("fuel").state) == 1.2
+    assert sensor("starts").attributes["runs"][0]["kwh"] == 1.25
+    assert sensor("starts_year").state == "1"
+    assert await hass.config_entries.async_unload(entry.entry_id)

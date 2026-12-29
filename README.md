@@ -5,6 +5,11 @@ Assistant. Get an alert if the engine is running but the battery keeps draining,
 or if the grid returns and the generator is still running. No generator-specific
 API, cloud account or YAML is required.
 
+![Overview of output, engine hours, energy, fuel and maintenance](examples/overview.png)
+
+The screenshots show the bundled card with **synthetic data**, not a live
+generator. [View the run log](examples/history.png) · [Mobile service view](examples/service.png)
+
 **Monitoring only.** This integration cannot start, stop, protect or transfer
 loads to a generator. Timing defaults are examples, not operating limits. Use
 your equipment manuals and independent safety devices. A missed reading or
@@ -34,6 +39,40 @@ repository**, not a default catalog entry.
 For a manual install, copy `custom_components/generator_monitor` into your
 Home Assistant configuration's `custom_components` directory, restart and
 follow step 3.
+
+### Add the dashboard
+
+Reload the HA frontend after the restart. Choose **Edit dashboard → Add card →
+Generator Monitor**, or add a Manual card with this configuration:
+
+```yaml
+type: custom:generator-monitor-card
+```
+
+The integration registers the card, not a new dashboard. It never changes an
+existing view. For a dedicated dashboard, create an **empty** dashboard and
+paste [the complete configuration](examples/dashboard.yaml) into its raw
+configuration editor. Do not replace a dashboard containing other cards.
+
+By default the card follows the first visible Generator Monitor **Engine hours**
+sensor. If you have multiple generators, add an `entity` property with the
+entity ID of the desired **Engine hours** sensor. `title` overrides the heading.
+Keep that sensor enabled. The card groups the remaining entities by generator,
+not by their display names.
+
+- **Overview:** output, load, cycle duration, energy, estimated fuel and
+  service indicators. Open a reading for its native HA details.
+- **Graphs:** 24 hours of power, frequency and cycle duration, using HA's
+  built-in history graph. Requires History and recorded source metrics.
+- **Run log:** the last 30 completed cycles, newest first. Bar lengths compare
+  runtime. A short signal interruption does not create another record.
+- **Service:** hours remaining and the last 30 oil or spark plug service button
+  presses. Correcting a reading is not a service event.
+
+The card is read-only. A reload of the integration preserves the logs. On an
+upgrade from 0.1.0 existing engine hours and service settings remain unchanged.
+New counters and logs start when the new version observes activity; no past
+energy, starts or fuel consumption are inferred from the hour meter.
 
 ## Choose the inputs
 
@@ -72,6 +111,43 @@ This measures power at the inverter input, not loads connected elsewhere.
 Do not sum this result with the shared input. Leave the selector empty for a
 dedicated generator power sensor.
 
+## Load, energy and fuel
+
+Select the power sensor under **Reconfigure**. Under **Configure**, enter the
+continuous rating in watts for the actual fuel and operating conditions, not
+the advertised peak. Zero disables percentage and overload monitoring.
+
+**Example:** for a 4,000 W continuous rating, a threshold of 90% and a delay of
+30 seconds, an alert requires more than 3,600 W continuously for 30 seconds.
+The load flag changes immediately. No shutdown or transfer is performed.
+
+Energy is integrated from the preceding nonnegative W reading over observed
+running seconds. A 2,000 W reading held for 30 minutes adds 1 kWh. A missing
+reading suspends integration until the next valid sample. The cycle average
+is time-weighted over metered seconds; the peak is the highest observed sample.
+The run log shows metered time separately from engine time. Use **Generated
+energy** for the cumulative kWh sensor, not the resetting cycle reading.
+Check that the power source actually reports unavailable when it loses data:
+a frozen numeric state cannot be distinguished from a constant load.
+
+Fuel estimation is optional and **not a flow meter**. Choose petrol, diesel
+or LPG in litres, or natural gas in cubic metres. Enter an hourly rate measured
+at your representative load. Estimates use engine hours, including configured
+warm-up and cool-down, not electrical output. Price is per litre or m³ in
+Home Assistant's configured currency. Zero disables cost estimates.
+
+**Example:** natural gas at 1.2 m³/h for 2 h 15 min produces an estimate of
+2.7 m³. At 8 currency units/m³ this costs 21.60. These numbers are illustrative,
+not a consumption specification. Each fuel keeps separate totals. Changing a
+rate or price affects future increments only. Manual hour corrections do not
+rewrite energy or fuel history.
+
+Starts count new cycles, not signal transitions. Today, month and year follow
+the Home Assistant time zone. The **Starts and run log** sensor exposes the
+`runs` attribute with start and stop timestamps (Unix seconds), accounted
+seconds, metered seconds, kWh, average and peak watts, and per-fuel estimates.
+The stop timestamp is the observed stop, not the end of the grace period.
+
 ## Timing and alerts
 
 Use **Configure** to set timing and service intervals. Input changes are
@@ -86,11 +162,14 @@ processed immediately. An active cycle also updates every ten seconds.
   alone cannot diagnose the cause.
 - `unstable`: the three-minute frequency spread stays above the chosen limit
   for two minutes. The limit defaults to zero (disabled).
+- `overload`: load stays strictly above the configured percentage for the
+  configured delay (defaults: 100%, 30 seconds). Requires rated power.
 - `oil` and `plug`: service due, initially every **100** and **300** engine
   hours respectively. Set the intervals for your engine before relying on them.
 
 Each alert fires a `generator_monitor_alert` event with `entry_id`, `name`,
-`kind`, `minutes`, `hours`, `soc` and `frequency`. The last two can be null.
+`kind`, `minutes`, `hours`, `soc`, `frequency`, `watts`, `load_percent` and
+`rated_watts`. Missing measurements are null.
 Use an event trigger and filter by `kind` for other notification services.
 Selected recipients also receive plain text via `notify.send_message` in the
 Home Assistant system language (English, Ukrainian or Russian; English fallback).
@@ -128,6 +207,12 @@ python -m pytest -q
 
 Edit `tools/labels.json` for UI translations, then run
 `python tools/build_assets.py` to regenerate translations and brand icons.
+Open `examples/preview.html` locally to try the card with synthetic readings.
+Set `?lang=uk` or `?lang=ru` to change its language. History graphs and native
+entity dialogs need the HA frontend. With Chromium available, run
+`python tools/render_preview.py` for responsive layout checks and screenshots.
+Set `CHROMIUM` to override the default `chromium --headless` command.
+
 When [reporting an issue](https://github.com/Pylypp/ha-generator-monitor/issues),
 include versions, input types and a short timeline. Remove credentials, serial
 numbers and personal identifiers.

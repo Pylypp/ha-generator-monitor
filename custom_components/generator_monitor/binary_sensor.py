@@ -15,6 +15,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
     ]
     if "frequency" in entry.data and entry.runtime_data.monitor.settings.max_span:
         entities.append(Status(entry, "unstable", "sine-wave"))
+    if "power" in entry.data and entry.runtime_data.monitor.settings.rated_watts:
+        entities.append(Status(entry, "overload", "alert"))
     async_add_entities(entities)
 
 
@@ -31,4 +33,6 @@ class Status(GeneratorEntity, BinarySensorEntity):
             return self.monitor.running
         if self.key == "unstable":
             return self.monitor.unstable
+        if self.key == "overload":
+            return self.monitor.overloaded
         return self.monitor.remaining(self.key.removesuffix("_due")) <= 0

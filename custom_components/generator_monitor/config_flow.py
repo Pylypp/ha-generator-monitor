@@ -12,7 +12,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import DOMAIN
-from .engine import Settings
+from .engine import FUELS, Settings
 
 
 def entity(domains, *, multiple=False):
@@ -89,7 +89,9 @@ class GeneratorOptions(OptionsFlowWithReload):
             first, second = user_input["first"], user_input["second"]
             if second and (not first or second <= first):
                 errors["second"] = "after_first"
-            else:
+            if user_input["fuel"] != "off" and not user_input["fuel_rate"]:
+                errors["fuel_rate"] = "needs_rate"
+            if not errors:
                 return self.async_create_entry(data=user_input)
         defaults = asdict(Settings()) | dict(self.config_entry.options)
         ranges = {
@@ -98,12 +100,21 @@ class GeneratorOptions(OptionsFlowWithReload):
             "mains_delay": (1, 1440), "discharge_delay": (1, 1440),
             "oil_interval": (1, 10000), "plug_interval": (1, 10000),
             "max_span": (0, 50, 0.1),
+            "rated_watts": (0, 10000000), "overload_percent": (1, 200),
+            "overload_seconds": (0, 3600),
+            "fuel_rate": (0, 10000, 0.001), "fuel_price": (0, 100000, 0.001),
         }
-        schema = vol.Schema({
+        fields = {
             vol.Required(key, default=defaults[key]): number(*limits)
             for key, limits in ranges.items()
-        })
+            if not key.startswith("fuel_")
+        }
+        fields[vol.Required("fuel", default=defaults["fuel"])] = selector.SelectSelector(
+            selector.SelectSelectorConfig(options=list(FUELS), translation_key="fuel")
+        )
+        for key in ("fuel_rate", "fuel_price"):
+            fields[vol.Required(key, default=defaults[key])] = number(*ranges[key])
         return self.async_show_form(
             step_id="init", errors=errors,
-            data_schema=self.add_suggested_values_to_schema(schema, user_input or {}),
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), user_input or {}),
         )

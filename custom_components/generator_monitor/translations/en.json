@@ -58,12 +58,30 @@
           "discharge_delay": "Off-grid discharge with engine running (min)",
           "oil_interval": "Oil service interval (h)",
           "plug_interval": "Spark plug interval (h)",
-          "max_span": "Maximum frequency spread (Hz, 0 = off)"
+          "max_span": "Maximum frequency spread (Hz, 0 = off)",
+          "rated_watts": "Continuous rated power (W, 0 = off)",
+          "overload_percent": "Load warning above (%)",
+          "overload_seconds": "Load warning delay (s)",
+          "fuel": "Estimate fuel use",
+          "fuel_rate": "Consumption (L/h or m³/h for natural gas)",
+          "fuel_price": "Price per L or m³ in HA currency (0 = off)"
         }
       }
     },
     "error": {
-      "after_first": "Set the second reminder later than the first, or set it to zero."
+      "after_first": "Set the second reminder later than the first, or set it to zero.",
+      "needs_rate": "Enter the hourly rate or disable fuel estimates."
+    }
+  },
+  "selector": {
+    "fuel": {
+      "options": {
+        "off": "Disabled",
+        "petrol": "Petrol",
+        "diesel": "Diesel",
+        "lpg": "LPG",
+        "natural_gas": "Natural gas"
+      }
     }
   },
   "entity": {
@@ -94,6 +112,51 @@
       },
       "power": {
         "name": "Generator power"
+      },
+      "frequency": {
+        "name": "Generator frequency"
+      },
+      "starts": {
+        "name": "Starts and run log"
+      },
+      "starts_day": {
+        "name": "Starts today"
+      },
+      "starts_month": {
+        "name": "Starts this month"
+      },
+      "starts_year": {
+        "name": "Starts this year"
+      },
+      "services": {
+        "name": "Service records"
+      },
+      "average": {
+        "name": "Cycle average power"
+      },
+      "peak": {
+        "name": "Cycle peak power"
+      },
+      "energy": {
+        "name": "Generated energy"
+      },
+      "run_energy": {
+        "name": "Cycle energy"
+      },
+      "load": {
+        "name": "Generator load"
+      },
+      "fuel": {
+        "name": "Estimated fuel"
+      },
+      "run_fuel": {
+        "name": "Estimated cycle fuel"
+      },
+      "fuel_cost": {
+        "name": "Estimated fuel cost"
+      },
+      "run_fuel_cost": {
+        "name": "Estimated cycle cost"
       }
     },
     "binary_sensor": {
@@ -108,6 +171,9 @@
       },
       "unstable": {
         "name": "Unstable frequency"
+      },
+      "overload": {
+        "name": "Load above limit"
       }
     },
     "button": {

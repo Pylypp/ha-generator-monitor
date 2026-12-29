@@ -48,8 +48,9 @@ def translations():
             },
             "options": {
                 "step": {"init": {"title": text["options"], "data": group("options")}},
-                "error": {"after_first": text["after_first"]},
+                "error": {key: text[key] for key in ("after_first", "needs_rate")},
             },
+            "selector": {"fuel": {"options": group("fuel")}},
             "entity": {
                 domain: {key: {"name": value} for key, value in group(domain).items()}
                 for domain in ("sensor", "binary_sensor", "button", "number")

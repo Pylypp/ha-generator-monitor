@@ -3,7 +3,8 @@
     "title": ["Generator Monitor", "Монітор генератора", "Монитор генератора"],
     "description": ["Choose an engine signal that stays active even without load. For numeric sensors, running means above the threshold. Only the name and signal are required.", "Оберіть сигнал, який залишається активним без навантаження. Для числового датчика робота означає значення вище порога. Потрібні лише назва та сигнал.", "Выберите сигнал, который остаётся активным без нагрузки. Для числового датчика работа означает значение выше порога. Нужны только название и сигнал."],
     "options": ["Timing and maintenance", "Час і обслуговування", "Время и обслуживание"],
-    "after_first": ["Set the second reminder later than the first, or set it to zero.", "Встановіть друге нагадування пізніше за перше або задайте нуль.", "Второе напоминание должно быть позже первого. Для отключения укажите ноль."]
+    "after_first": ["Set the second reminder later than the first, or set it to zero.", "Встановіть друге нагадування пізніше за перше або задайте нуль.", "Второе напоминание должно быть позже первого. Для отключения укажите ноль."],
+    "needs_rate": ["Enter the hourly rate or disable fuel estimates.", "Вкажіть погодинну витрату або вимкніть розрахунок.", "Укажите расход в час или отключите расчёт."]
   },
   "inputs": {
     "name": ["Generator name", "Назва генератора", "Название генератора"],
@@ -27,7 +28,20 @@
     "discharge_delay": ["Off-grid discharge with engine running (min)", "Розряд без мережі під час роботи (хв)", "Разряд без сети при работе двигателя (мин)"],
     "oil_interval": ["Oil service interval (h)", "Заміна оливи (год)", "Замена масла (ч)"],
     "plug_interval": ["Spark plug interval (h)", "Заміна свічок (год)", "Замена свечей (ч)"],
-    "max_span": ["Maximum frequency spread (Hz, 0 = off)", "Граничний розкид частоти (Гц, 0 = вимкнено)", "Предел разброса частоты (Гц, 0 = выкл.)"]
+    "max_span": ["Maximum frequency spread (Hz, 0 = off)", "Граничний розкид частоти (Гц, 0 = вимкнено)", "Предел разброса частоты (Гц, 0 = выкл.)"],
+    "rated_watts": ["Continuous rated power (W, 0 = off)", "Номінальна потужність (Вт, 0 = вимкнено)", "Номинальная мощность (Вт, 0 = выкл.)"],
+    "overload_percent": ["Load warning above (%)", "Попередження про навантаження понад (%)", "Предупреждать при нагрузке выше (%)"],
+    "overload_seconds": ["Load warning delay (s)", "Затримка попередження (с)", "Задержка предупреждения (с)"],
+    "fuel": ["Estimate fuel use", "Оцінка витрат пального", "Оценка расхода топлива"],
+    "fuel_rate": ["Consumption (L/h or m³/h for natural gas)", "Витрата (л/год або м³/год для природного газу)", "Расход (л/ч или м³/ч для природного газа)"],
+    "fuel_price": ["Price per L or m³ in HA currency (0 = off)", "Ціна за л або м³ у валюті HA (0 = вимкнено)", "Цена за л или м³ в валюте HA (0 = выкл.)"]
+  },
+  "fuel": {
+    "off": ["Disabled", "Вимкнено", "Отключено"],
+    "petrol": ["Petrol", "Бензин", "Бензин"],
+    "diesel": ["Diesel", "Дизель", "Дизель"],
+    "lpg": ["LPG", "Скраплений газ", "Сжиженный газ"],
+    "natural_gas": ["Natural gas", "Природний газ", "Природный газ"]
   },
   "errors": {
     "empty_name": ["Enter a name.", "Введіть назву.", "Введите название."],
@@ -47,13 +61,29 @@
     "oil_date": ["Last oil change", "Остання заміна оливи", "Последняя замена масла"],
     "plug_date": ["Last spark plug change", "Остання заміна свічок", "Последняя замена свечей"],
     "span": ["Frequency spread (3 min)", "Розкид частоти (3 хв)", "Разброс частоты (3 мин)"],
-    "power": ["Generator power", "Потужність генератора", "Мощность генератора"]
+    "power": ["Generator power", "Потужність генератора", "Мощность генератора"],
+    "frequency": ["Generator frequency", "Частота генератора", "Частота генератора"],
+    "starts": ["Starts and run log", "Запуски та журнал роботи", "Запуски и журнал работы"],
+    "starts_day": ["Starts today", "Запуски сьогодні", "Запуски сегодня"],
+    "starts_month": ["Starts this month", "Запуски за місяць", "Запуски за месяц"],
+    "starts_year": ["Starts this year", "Запуски за рік", "Запуски за год"],
+    "services": ["Service records", "Записи обслуговування", "Записи обслуживания"],
+    "average": ["Cycle average power", "Середня потужність за цикл", "Средняя мощность за цикл"],
+    "peak": ["Cycle peak power", "Пікова потужність за цикл", "Пиковая мощность за цикл"],
+    "energy": ["Generated energy", "Вироблена енергія", "Выработка энергии"],
+    "run_energy": ["Cycle energy", "Енергія за цикл", "Выработка за цикл"],
+    "load": ["Generator load", "Навантаження генератора", "Нагрузка генератора"],
+    "fuel": ["Estimated fuel", "Оцінка витрат пального", "Расчётный расход топлива"],
+    "run_fuel": ["Estimated cycle fuel", "Оцінка витрат пального за цикл", "Расчётный расход за цикл"],
+    "fuel_cost": ["Estimated fuel cost", "Орієнтовна вартість пального", "Расчётная стоимость топлива"],
+    "run_fuel_cost": ["Estimated cycle cost", "Орієнтовна вартість за цикл", "Расчётная стоимость за цикл"]
   },
   "binary_sensor": {
     "running": ["Engine", "Двигун", "Двигатель"],
     "oil_due": ["Oil change due", "Час замінити оливу", "Пора заменить масло"],
     "plug_due": ["Spark plug change due", "Час замінити свічки", "Пора заменить свечи"],
-    "unstable": ["Unstable frequency", "Нестабільна частота", "Нестабильная частота"]
+    "unstable": ["Unstable frequency", "Нестабільна частота", "Нестабильная частота"],
+    "overload": ["Load above limit", "Перевищення навантаження", "Превышение нагрузки"]
   },
   "button": {
     "oil": ["Record oil change", "Записати заміну оливи", "Отметить замену масла"],
