@@ -1,0 +1,12 @@
+{
+  "domain": "generator_monitor",
+  "name": "Generator Monitor",
+  "codeowners": ["@Pylypp"],
+  "config_flow": true,
+  "dependencies": ["notify"],
+  "documentation": "https://github.com/Pylypp/ha-generator-monitor",
+  "integration_type": "device",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Pylypp/ha-generator-monitor/issues",
+  "version": "0.1.0"
+}

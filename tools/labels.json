@@ -1,0 +1,67 @@
+{
+  "text": {
+    "title": ["Generator Monitor", "Монітор генератора", "Монитор генератора"],
+    "description": ["Choose an engine signal that stays active even without load. For numeric sensors, running means above the threshold. Only the name and signal are required.", "Оберіть сигнал, який залишається активним без навантаження. Для числового датчика робота означає значення вище порога. Потрібні лише назва та сигнал.", "Выберите сигнал, который остаётся активным без нагрузки. Для числового датчика работа означает значение выше порога. Нужны только название и сигнал."],
+    "options": ["Timing and maintenance", "Час і обслуговування", "Время и обслуживание"],
+    "after_first": ["Set the second reminder later than the first, or set it to zero.", "Встановіть друге нагадування пізніше за перше або задайте нуль.", "Второе напоминание должно быть позже первого. Для отключения укажите ноль."]
+  },
+  "inputs": {
+    "name": ["Generator name", "Назва генератора", "Название генератора"],
+    "signal": ["Engine running signal", "Сигнал роботи двигуна", "Сигнал работы двигателя"],
+    "threshold": ["Numeric signal threshold", "Поріг числового сигналу", "Порог числового сигнала"],
+    "grid": ["Grid connected (on = present)", "Мережа (увімкнено = є)", "Сеть (включено = есть)"],
+    "discharge": ["Battery discharge (positive = discharge)", "Розряд АКБ (додатне значення)", "Разряд АКБ (положительное значение)"],
+    "soc": ["Battery charge (%)", "Заряд АКБ (%)", "Заряд АКБ (%)"],
+    "frequency": ["Generator frequency (Hz)", "Частота генератора (Гц)", "Частота генератора (Гц)"],
+    "power": ["Generator or shared AC input power (W)", "Потужність генератора або спільного входу AC (Вт)", "Мощность генератора или общего входа AC (Вт)"],
+    "source": ["Shared AC source (Grid / Generator)", "Джерело спільного входу (Grid / Generator)", "Источник общего входа (Grid / Generator)"],
+    "notify": ["Notification recipients", "Одержувачі сповіщень", "Получатели уведомлений"]
+  },
+  "options": {
+    "warmup": ["Unobserved warm-up (min)", "Неврахований прогрів (хв)", "Неучтённый прогрев (мин)"],
+    "cooldown": ["Unobserved cool-down (min)", "Невраховане охолодження (хв)", "Неучтённое остывание (мин)"],
+    "gap": ["Keep the cycle across gaps up to (min)", "Зберігати цикл під час перерв до (хв)", "Сохранять цикл при перерывах до (мин)"],
+    "first": ["Cooling reminder (min, 0 = off)", "Охолодження (хв, 0 = вимкнено)", "Охлаждение (мин, 0 = выкл.)"],
+    "second": ["Repeat at (min, 0 = off)", "Повтор на позначці (хв, 0 = вимкнено)", "Повтор на отметке (мин, 0 = выкл.)"],
+    "mains_delay": ["Grid and engine both on (min)", "Є мережа й генератор працює (хв)", "Есть сеть и генератор работает (мин)"],
+    "discharge_delay": ["Off-grid discharge with engine running (min)", "Розряд без мережі під час роботи (хв)", "Разряд без сети при работе двигателя (мин)"],
+    "oil_interval": ["Oil service interval (h)", "Заміна оливи (год)", "Замена масла (ч)"],
+    "plug_interval": ["Spark plug interval (h)", "Заміна свічок (год)", "Замена свечей (ч)"],
+    "max_span": ["Maximum frequency spread (Hz, 0 = off)", "Граничний розкид частоти (Гц, 0 = вимкнено)", "Предел разброса частоты (Гц, 0 = выкл.)"]
+  },
+  "errors": {
+    "empty_name": ["Enter a name.", "Введіть назву.", "Введите название."],
+    "needs_grid": ["Select a grid sensor for discharge alerts.", "Оберіть датчик мережі для сповіщень про розряд.", "Для оповещений о разряде выберите датчик сети."],
+    "needs_power": ["Select the shared power sensor.", "Оберіть датчик потужності спільного входу.", "Выберите датчик мощности общего входа."]
+  },
+  "abort": {
+    "already_configured": ["This signal is already monitored.", "Цей сигнал уже використовується.", "Этот сигнал уже используется."],
+    "reconfigure_successful": ["Sources updated.", "Джерела оновлено.", "Источники обновлены."]
+  },
+  "sensor": {
+    "total": ["Engine hours", "Мотогодини", "Моточасы"],
+    "run": ["Current cycle", "Поточний цикл", "Текущий цикл"],
+    "last_start": ["Last cycle start", "Початок останнього циклу", "Начало последнего цикла"],
+    "oil_left": ["Until oil change", "До заміни оливи", "До замены масла"],
+    "plug_left": ["Until spark plug change", "До заміни свічок", "До замены свечей"],
+    "oil_date": ["Last oil change", "Остання заміна оливи", "Последняя замена масла"],
+    "plug_date": ["Last spark plug change", "Остання заміна свічок", "Последняя замена свечей"],
+    "span": ["Frequency spread (3 min)", "Розкид частоти (3 хв)", "Разброс частоты (3 мин)"],
+    "power": ["Generator power", "Потужність генератора", "Мощность генератора"]
+  },
+  "binary_sensor": {
+    "running": ["Engine", "Двигун", "Двигатель"],
+    "oil_due": ["Oil change due", "Час замінити оливу", "Пора заменить масло"],
+    "plug_due": ["Spark plug change due", "Час замінити свічки", "Пора заменить свечи"],
+    "unstable": ["Unstable frequency", "Нестабільна частота", "Нестабильная частота"]
+  },
+  "button": {
+    "oil": ["Record oil change", "Записати заміну оливи", "Отметить замену масла"],
+    "plug": ["Record spark plug change", "Записати заміну свічок", "Отметить замену свечей"]
+  },
+  "number": {
+    "meter": ["Correct engine hours", "Уточнити мотогодини", "Исправить моточасы"],
+    "oil_hours": ["Meter at last oil change", "Мотогодини при заміні оливи", "Моточасы при замене масла"],
+    "plug_hours": ["Meter at last spark plug change", "Мотогодини при заміні свічок", "Моточасы при замене свечей"]
+  }
+}

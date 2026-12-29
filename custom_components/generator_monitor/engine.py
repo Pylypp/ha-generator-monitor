@@ -1,0 +1,154 @@
+"""Generator accounting and reminder rules. Times are UTC seconds, not local clocks."""
+
+from collections import deque
+from dataclasses import asdict, dataclass, field
+
+
+@dataclass(frozen=True)
+class Settings:
+    # Minutes, except for service intervals (hours) and frequency span (Hz).
+    warmup: int = 0
+    cooldown: int = 0
+    gap: int = 10
+    first: int = 240
+    second: int = 270
+    mains_delay: int = 10
+    discharge_delay: int = 5
+    oil_interval: int = 100
+    plug_interval: int = 300
+    max_span: float = 0
+
+
+@dataclass
+class Meter:
+    seconds: float = 0
+    run: float = 0
+    in_cycle: bool = False
+    started: float | None = None
+    stopped: float | None = None
+    cooling_stage: int = 0
+    oil_hours: float = 0
+    plug_hours: float = 0
+    oil_date: float | None = None
+    plug_date: float | None = None
+    sent: list[str] = field(default_factory=list)
+
+    @property
+    def hours(self) -> float:
+        return self.seconds / 3600
+
+
+class Monitor:
+    """Track observed engine time independently from the inverter's AC selection."""
+
+    def __init__(self, settings: Settings, saved: dict | None = None):
+        self.settings = settings
+        self.meter = Meter(**(saved or {}))
+        self.running: bool | None = None
+        self._previous: float | None = None
+        self._since: dict[str, float] = {}
+        self._samples: deque[tuple[float, float]] = deque()
+        self.span: float | None = None
+        self.unstable: bool | None = None
+
+    def snapshot(self) -> dict:
+        return asdict(self.meter)
+
+    def remaining(self, part: str) -> float:
+        return (
+            getattr(self.meter, f"{part}_hours")
+            + getattr(self.settings, f"{part}_interval")
+            - self.meter.hours
+        )
+
+    def service(self, part: str, now: float) -> None:
+        setattr(self.meter, f"{part}_hours", self.meter.hours)
+        setattr(self.meter, f"{part}_date", now)
+
+    def _advance(self, now: float, running: bool | None) -> None:
+        m, s = self.meter, self.settings
+        if self.running and self._previous is not None:
+            seconds = max(0, now - self._previous)
+            m.seconds += seconds
+            m.run += seconds
+        self._previous = now
+        self.running = running
+
+        # Short interruptions keep the cycle and its alerts, not extra engine hours.
+        # Missing telemetry is neither a new start nor proof of a shutdown.
+        if m.stopped is not None and now - m.stopped > s.gap * 60:
+            m.seconds += s.cooldown * 60
+            m.run = 0
+            m.in_cycle = False
+            m.stopped = None
+            m.cooling_stage = 0
+        if running:
+            if not m.in_cycle:
+                m.in_cycle = True
+                m.started = now - s.warmup * 60
+                m.run = s.warmup * 60
+                m.seconds += m.run
+            m.stopped = None
+        elif running is False and m.stopped is None and m.in_cycle:
+            m.stopped = now
+
+    def _episode(self, key: str, active: bool | None, now: float, delay: float) -> bool:
+        """Fire once per continuous episode. Unknown telemetry cannot rearm an alert."""
+        sent = self.meter.sent
+        if not active:
+            self._since.pop(key, None)
+            if active is False and key in sent:
+                sent.remove(key)
+            return False
+        since = self._since.setdefault(key, now)
+        if now - since < delay or key in sent:
+            return False
+        sent.append(key)
+        return True
+
+    def update(
+        self,
+        now: float,
+        running: bool | None,
+        grid: bool | None = None,
+        discharge: float | None = None,
+        frequency: float | None = None,
+    ) -> list[str]:
+        self._advance(now, running)
+        m, s = self.meter, self.settings
+        alerts = []
+        if running:
+            # If a reload skips a threshold, send only the most recent reminder.
+            if s.second and m.cooling_stage < 2 and m.run >= s.second * 60:
+                alerts.append("cooling_repeat")
+                m.cooling_stage = 2
+            elif s.first and m.cooling_stage == 0 and m.run >= s.first * 60:
+                alerts.append("cooling")
+                m.cooling_stage = 1
+
+        if running and frequency is not None and frequency > 0:
+            self._samples.append((now, frequency))
+            while self._samples[0][0] < now - 180:
+                self._samples.popleft()
+            values = [value for _, value in self._samples]
+            self.span = max(values) - min(values)
+            self.unstable = bool(s.max_span and self.span > s.max_span)
+        else:
+            self._samples.clear()
+            self.span = None
+            self.unstable = False if running is False else None
+
+        mains = running and grid
+        drain = running and (None if grid is None else not grid)
+        if drain:
+            drain = None if discharge is None else discharge > 0
+        for key, active, delay in (
+            ("mains", mains, s.mains_delay * 60),
+            ("discharge", drain, s.discharge_delay * 60 + 1),
+            ("unstable", self.unstable, 120),
+            ("oil", self.remaining("oil") <= 0, 0),
+            ("plug", self.remaining("plug") <= 0, 0),
+        ):
+            if self._episode(key, active, now, delay):
+                alerts.append(key)
+        return alerts

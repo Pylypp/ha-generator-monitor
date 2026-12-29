@@ -1,0 +1,133 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Generator Monitor",
+        "description": "Choose an engine signal that stays active even without load. For numeric sensors, running means above the threshold. Only the name and signal are required.",
+        "data": {
+          "name": "Generator name",
+          "signal": "Engine running signal",
+          "threshold": "Numeric signal threshold",
+          "grid": "Grid connected (on = present)",
+          "discharge": "Battery discharge (positive = discharge)",
+          "soc": "Battery charge (%)",
+          "frequency": "Generator frequency (Hz)",
+          "power": "Generator or shared AC input power (W)",
+          "source": "Shared AC source (Grid / Generator)",
+          "notify": "Notification recipients"
+        }
+      },
+      "reconfigure": {
+        "title": "Generator Monitor",
+        "description": "Choose an engine signal that stays active even without load. For numeric sensors, running means above the threshold. Only the name and signal are required.",
+        "data": {
+          "name": "Generator name",
+          "signal": "Engine running signal",
+          "threshold": "Numeric signal threshold",
+          "grid": "Grid connected (on = present)",
+          "discharge": "Battery discharge (positive = discharge)",
+          "soc": "Battery charge (%)",
+          "frequency": "Generator frequency (Hz)",
+          "power": "Generator or shared AC input power (W)",
+          "source": "Shared AC source (Grid / Generator)",
+          "notify": "Notification recipients"
+        }
+      }
+    },
+    "error": {
+      "empty_name": "Enter a name.",
+      "needs_grid": "Select a grid sensor for discharge alerts.",
+      "needs_power": "Select the shared power sensor."
+    },
+    "abort": {
+      "already_configured": "This signal is already monitored.",
+      "reconfigure_successful": "Sources updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Timing and maintenance",
+        "data": {
+          "warmup": "Unobserved warm-up (min)",
+          "cooldown": "Unobserved cool-down (min)",
+          "gap": "Keep the cycle across gaps up to (min)",
+          "first": "Cooling reminder (min, 0 = off)",
+          "second": "Repeat at (min, 0 = off)",
+          "mains_delay": "Grid and engine both on (min)",
+          "discharge_delay": "Off-grid discharge with engine running (min)",
+          "oil_interval": "Oil service interval (h)",
+          "plug_interval": "Spark plug interval (h)",
+          "max_span": "Maximum frequency spread (Hz, 0 = off)"
+        }
+      }
+    },
+    "error": {
+      "after_first": "Set the second reminder later than the first, or set it to zero."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "total": {
+        "name": "Engine hours"
+      },
+      "run": {
+        "name": "Current cycle"
+      },
+      "last_start": {
+        "name": "Last cycle start"
+      },
+      "oil_left": {
+        "name": "Until oil change"
+      },
+      "plug_left": {
+        "name": "Until spark plug change"
+      },
+      "oil_date": {
+        "name": "Last oil change"
+      },
+      "plug_date": {
+        "name": "Last spark plug change"
+      },
+      "span": {
+        "name": "Frequency spread (3 min)"
+      },
+      "power": {
+        "name": "Generator power"
+      }
+    },
+    "binary_sensor": {
+      "running": {
+        "name": "Engine"
+      },
+      "oil_due": {
+        "name": "Oil change due"
+      },
+      "plug_due": {
+        "name": "Spark plug change due"
+      },
+      "unstable": {
+        "name": "Unstable frequency"
+      }
+    },
+    "button": {
+      "oil": {
+        "name": "Record oil change"
+      },
+      "plug": {
+        "name": "Record spark plug change"
+      }
+    },
+    "number": {
+      "meter": {
+        "name": "Correct engine hours"
+      },
+      "oil_hours": {
+        "name": "Meter at last oil change"
+      },
+      "plug_hours": {
+        "name": "Meter at last spark plug change"
+      }
+    }
+  }
+}
