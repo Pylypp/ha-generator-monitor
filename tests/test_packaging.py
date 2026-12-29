@@ -60,10 +60,14 @@ def test_translation_keys(locale):
         assert all(inputs.values())
     assert set(labels["options"]["step"]["init"]["data"]) == set(asdict(Settings()))
     assert set(labels["selector"]["fuel"]["options"]) == set(FUELS)
+    actions = yaml.safe_load((COMPONENT / "services.yaml").read_text())
+    action = labels["services"]["calibrate_gas"]
+    assert action["name"] and action["description"]
+    assert set(action["fields"]) == set(actions["calibrate_gas"]["fields"])
     for domain, keys in {
         "sensor": {"total", "run", "last_start", "oil_left", "plug_left", "oil_date",
                    "plug_date", "span", "power", "frequency", "average", "peak", "load",
-                   "energy", "run_energy", "starts", "starts_day", "starts_month",
+                   "energy", "run_energy", "gas_samples", "gas_rate", "starts", "starts_day", "starts_month",
                    "starts_year", "services", "fuel", "run_fuel", "fuel_cost", "run_fuel_cost"},
         "binary_sensor": {"running", "oil_due", "plug_due", "unstable", "overload"},
         "button": {"oil", "plug"},

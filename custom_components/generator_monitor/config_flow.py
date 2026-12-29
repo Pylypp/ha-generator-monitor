@@ -89,7 +89,10 @@ class GeneratorOptions(OptionsFlowWithReload):
             first, second = user_input["first"], user_input["second"]
             if second and (not first or second <= first):
                 errors["second"] = "after_first"
-            if user_input["fuel"] != "off" and not user_input["fuel_rate"]:
+            if user_input["calibrate_gas"]:
+                if user_input["fuel"] != "natural_gas" or not self.config_entry.data.get("power"):
+                    errors["calibrate_gas"] = "gas_needs_power"
+            elif user_input["fuel"] != "off" and not user_input["fuel_rate"]:
                 errors["fuel_rate"] = "needs_rate"
             if not errors:
                 return self.async_create_entry(data=user_input)
@@ -111,6 +114,9 @@ class GeneratorOptions(OptionsFlowWithReload):
         }
         fields[vol.Required("fuel", default=defaults["fuel"])] = selector.SelectSelector(
             selector.SelectSelectorConfig(options=list(FUELS), translation_key="fuel")
+        )
+        fields[vol.Required("calibrate_gas", default=defaults["calibrate_gas"])] = (
+            selector.BooleanSelector()
         )
         for key in ("fuel_rate", "fuel_price"):
             fields[vol.Required(key, default=defaults[key])] = number(*ranges[key])

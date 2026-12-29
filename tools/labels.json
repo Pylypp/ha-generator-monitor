@@ -4,7 +4,20 @@
     "description": ["Choose an engine signal that stays active even without load. For numeric sensors, running means above the threshold. Only the name and signal are required.", "Оберіть сигнал, який залишається активним без навантаження. Для числового датчика робота означає значення вище порога. Потрібні лише назва та сигнал.", "Выберите сигнал, который остаётся активным без нагрузки. Для числового датчика работа означает значение выше порога. Нужны только название и сигнал."],
     "options": ["Timing and maintenance", "Час і обслуговування", "Время и обслуживание"],
     "after_first": ["Set the second reminder later than the first, or set it to zero.", "Встановіть друге нагадування пізніше за перше або задайте нуль.", "Второе напоминание должно быть позже первого. Для отключения укажите ноль."],
-    "needs_rate": ["Enter the hourly rate or disable fuel estimates.", "Вкажіть погодинну витрату або вимкніть розрахунок.", "Укажите расход в час или отключите расчёт."]
+    "needs_rate": ["Enter the hourly rate or disable fuel estimates.", "Вкажіть погодинну витрату або вимкніть розрахунок.", "Укажите расход в час или отключите расчёт."],
+    "gas_needs_power": ["Select natural gas and configure a power sensor.", "Оберіть природний газ і налаштуйте датчик потужності.", "Выберите природный газ и настройте датчик мощности."]
+  },
+  "action": {
+    "name": ["Calibrate gas consumption", "Калібрувати витрату газу", "Калибровать расход газа"],
+    "description": ["Select the Starts and run log sensor. A new sample replaces the old one for the same cycle.", "Оберіть датчик запусків і журналу роботи. Новий вимір замінить попередній для того ж циклу.", "Выберите датчик запусков и журнала работы. Новый замер заменит прежний для того же цикла."],
+    "start": ["Cycle start", "Початок циклу", "Начало цикла"],
+    "start_description": ["Exact Unix timestamp from runs.start, including fractions.", "Точний час Unix з runs.start, включно з дробовою частиною.", "Точное время Unix из runs.start, включая дробную часть."],
+    "volume": ["Meter difference", "Різниця показів", "Разница показаний"],
+    "volume_description": ["Final minus initial reading, in m³.", "Кінцевий показ мінус початковий у м³.", "Конечное показание минус начальное, в м³."],
+    "other": ["Other appliances", "Інші прилади", "Другие приборы"],
+    "other_description": ["Gas used by other appliances over this interval in m³.", "Витрата інших приладів за цей час у м³.", "Расход других приборов за этот период в м³."],
+    "exclude": ["Exclude from calibration", "Не враховувати в калібруванні", "Исключить из калибровки"],
+    "exclude_description": ["Keep the reading without updating the model from it.", "Зберегти вимір без використання для розрахунку.", "Сохранить замер, но не использовать его при расчёте."]
   },
   "inputs": {
     "name": ["Generator name", "Назва генератора", "Название генератора"],
@@ -33,7 +46,8 @@
     "overload_percent": ["Load warning above (%)", "Попередження про навантаження понад (%)", "Предупреждать при нагрузке выше (%)"],
     "overload_seconds": ["Load warning delay (s)", "Затримка попередження (с)", "Задержка предупреждения (с)"],
     "fuel": ["Estimate fuel use", "Оцінка витрат пального", "Оценка расхода топлива"],
-    "fuel_rate": ["Consumption (L/h or m³/h for natural gas)", "Витрата (л/год або м³/год для природного газу)", "Расход (л/ч или м³/ч для природного газа)"],
+    "calibrate_gas": ["Calibrate natural gas from the run log", "Калібрувати природний газ за журналом запусків", "Калибровать природный газ по журналу запусков"],
+    "fuel_rate": ["Rate (L/h or m³/h; fallback during calibration, 0 = none)", "Витрата (л/год або м³/год; резервна під час калібрування, 0 = немає)", "Расход (л/ч или м³/ч; резервный при калибровке, 0 = нет)"],
     "fuel_price": ["Price per L or m³ in HA currency (0 = off)", "Ціна за л або м³ у валюті HA (0 = вимкнено)", "Цена за л или м³ в валюте HA (0 = выкл.)"]
   },
   "fuel": {
@@ -74,6 +88,8 @@
     "run_energy": ["Cycle energy", "Енергія за цикл", "Выработка за цикл"],
     "load": ["Generator load", "Навантаження генератора", "Нагрузка генератора"],
     "fuel": ["Estimated fuel", "Оцінка витрат пального", "Расчётный расход топлива"],
+    "gas_samples": ["Gas calibration samples", "Виміри для калібрування газу", "Замеры для калибровки газа"],
+    "gas_rate": ["Estimated gas flow", "Орієнтовна витрата газу за годину", "Расчётный расход газа в час"],
     "run_fuel": ["Estimated cycle fuel", "Оцінка витрат пального за цикл", "Расчётный расход за цикл"],
     "fuel_cost": ["Estimated fuel cost", "Орієнтовна вартість пального", "Расчётная стоимость топлива"],
     "run_fuel_cost": ["Estimated cycle cost", "Орієнтовна вартість за цикл", "Расчётная стоимость за цикл"]

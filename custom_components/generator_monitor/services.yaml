@@ -1,0 +1,32 @@
+calibrate_gas:
+  target:
+    entity:
+      domain: sensor
+      integration: generator_monitor
+  fields:
+    start:
+      required: true
+      selector:
+        text:
+    volume:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          step: 0.001
+          mode: box
+          unit_of_measurement: m³
+    other:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          step: 0.001
+          mode: box
+          unit_of_measurement: m³
+    exclude:
+      default: false
+      selector:
+        boolean:

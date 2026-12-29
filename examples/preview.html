@@ -53,6 +53,14 @@
       fuels:{natural_gas:{quantity,cost:quantity*8}}};
   });
   add("starts",47,null,{runs});
+  if (params.has("gas") || params.has("test")) {
+    add("gas_rate",1.2,"m³/h");
+    add("gas_samples",1,null,{
+      low_kw:2.4, high_kw:2.4, slope_m3_kwh:0,
+      eligible:runs.slice(0,2).map(r=>r.start), gas_runs:runs.map(r=>r.start),
+      samples:[{start:runs[1].start,volume:1.88,other:0.08,excluded:false}],
+    });
+  }
   const card = document.querySelector("generator-monitor-card");
   const language = ["uk","ru","en"].find(l => l === params.get("lang")) || "en";
   card.setConfig({});
@@ -62,6 +70,13 @@
   card.shadowRoot.activeElement?.blur();
   // The static renderer can also check for clipping, missing data and broken tabs.
   const root = card.shadowRoot;
+  if (params.has("gas") && tab === "history") {
+    root.querySelector("details").open = true;
+    root.querySelector("[name=before]").value = "1200.215";
+    root.querySelector("[name=after]").value = "1203.615";
+    root.querySelector("[name=other]").value = "0.100";
+    root.querySelector("[name=other]").dispatchEvent(new Event("input",{bubbles:true}));
+  }
   const ok = root.querySelector(".badge.on") && root.textContent.includes("2:15")
     && root.querySelectorAll(".log .record").length === {overview:0,graphs:0,history:3,service:1}[tab]
     && !root.textContent.includes("undefined") && !root.textContent.includes("NaN")
@@ -81,13 +96,37 @@
       }
     });
     root.querySelector('[data-tab="graphs"]').click();
-    queueMicrotask(() => {
+    queueMicrotask(async () => {
       const ids = config?.entities.map(item => item.entity);
       const graph = card.graph;
       const power = "sensor.demo_power";
       const next = {...states,[power]:{...states[power],state:"3078"}};
       card.hass = {language,states:next};
       const connected = graph && graph === card.graph && graph.hass.states === next;
+      const calls = [];
+      root.querySelector('[data-tab="history"]').click();
+      const forms = root.querySelectorAll("form");
+      const form = forms[0];
+      form.closest("details").open = true;
+      form.elements.before.value = "1234,123";
+      form.elements.after.value = "1234.100";
+      const updated = {...next,[power]:{...next[power],state:"3030"}};
+      card.hass = {language,states:updated,callService:async (...args) => calls.push(args)};
+      form.requestSubmit();
+      const rejected = !calls.length && form.querySelector("output").textContent;
+      form.elements.after.value = "1235.623";
+      form.elements.other.value = "0,200";
+      form.elements.other.dispatchEvent(new Event("input",{bubbles:true}));
+      const preview = form.querySelector("output").textContent.includes("1.3 m³");
+      form.elements.exclude.checked = true;
+      form.requestSubmit();
+      await Promise.resolve();
+      const [domain,action,payload] = calls[0] || [];
+      const metering = rejected && preview && calls.length === 1 && domain === "generator_monitor"
+        && action === "calibrate_gas" && payload.entity_id === "sensor.demo_starts"
+        && payload.start === runs[0].start && payload.volume === 1.5 && payload.other === 0.2
+        && payload.exclude && !("before" in payload) && !("after" in payload)
+        && forms[2].elements.exclude.disabled && forms[2].elements.exclude.checked;
       const other = "sensor.second_meter";
       card.hass = {language,states:{...next,[other]:{entity_id:other,state:"500",
         attributes:{generator_monitor:"second",metric:"total",name:"Second & <test>"}}}};
@@ -97,7 +136,7 @@
         && !root.querySelector('[data-key="power"]') && !root.querySelector("test");
       document.body.dataset.behavior = clicks[0] === power && config?.type === "history-graph"
         && config.hours_to_show === 24 && ids.join() === "sensor.demo_power,sensor.demo_frequency,sensor.demo_run"
-        && connected && isolated ? "pass" : "fail";
+        && connected && isolated && metering ? "pass" : "fail";
     });
   }
 </script>

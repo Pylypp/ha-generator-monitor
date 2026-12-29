@@ -2,8 +2,10 @@
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfFrequency, UnitOfPower, UnitOfTime
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
+from .calibration import gas_run, usable
 from .entity import GeneratorEntity
 
 PARALLEL_UPDATES = 0
@@ -64,17 +66,31 @@ async def async_setup_entry(hass, entry, async_add_entities):
             ))
     if settings.fuel != "off":
         unit = "m³" if settings.fuel == "natural_gas" else "L"
+        if settings.calibrate_gas and settings.fuel == "natural_gas":
+            entities.extend([
+                Reading(entry, "gas_samples", "tune", lambda: (
+                    monitor.gas_model.count if monitor.gas_model else 0
+                )),
+                Reading(entry, "gas_rate", "meter-gas", lambda: (
+                    round(rate, 4) if monitor.running and
+                    (rate := monitor.fuel_rate(monitor.power)) is not None else None
+                ), unit="m³/h"),
+            ])
+
+        def amount(attr, field, precision):
+            row = getattr(meter, attr).get(settings.fuel)
+            if not row and settings.calibrate_gas and not settings.fuel_rate:
+                return None
+            return round(row[field], precision) if row else 0
+
         for key, attr in (("fuel", "fuel_totals"), ("run_fuel", "run_fuels")):
             entities.append(Reading(
-                entry, key, "gas-station", lambda a=attr: round(
-                    getattr(meter, a).get(settings.fuel, {}).get("quantity", 0), 3
-                ), unit=unit,
+                entry, key, "gas-station", lambda a=attr: amount(a, "quantity", 3), unit=unit,
             ))
             if settings.fuel_price:
                 entities.append(Reading(
-                    entry, f"{key}_cost", "cash", lambda a=attr: round(
-                        getattr(meter, a).get(settings.fuel, {}).get("cost", 0), 2
-                    ), SensorDeviceClass.MONETARY, hass.config.currency,
+                    entry, f"{key}_cost", "cash", lambda a=attr: amount(a, "cost", 2),
+                    SensorDeviceClass.MONETARY, hass.config.currency,
                 ))
     async_add_entities(entities)
 
@@ -96,6 +112,17 @@ class Reading(GeneratorEntity, SensorEntity):
         m, s = self.monitor.meter, self.monitor.settings
         if self.key == "starts":
             attrs["runs"] = list(m.history)
+        elif self.key == "gas_samples":
+            attrs["samples"] = list(m.gas_samples)
+            attrs["eligible"] = [r["start"] for r in m.history if usable(r)]
+            attrs["gas_runs"] = [r["start"] for r in m.history if gas_run(r)]
+            if model := self.monitor.gas_model:
+                attrs.update(
+                    low_kw=round(model.low_kw, 3), high_kw=round(model.high_kw, 3),
+                    base_m3_h=round(model.base, 5), slope_m3_kwh=round(model.slope, 5),
+                    mae_m3_h=round(self.monitor.gas_error, 4)
+                    if self.monitor.gas_error is not None else None,
+                )
         elif self.key == "services":
             attrs["records"] = list(m.services)
         elif self.key == "total":
@@ -107,3 +134,14 @@ class Reading(GeneratorEntity, SensorEntity):
     @property
     def native_value(self):
         return self._getter()
+
+    async def async_calibrate_gas(self, start, volume, other, exclude):
+        if self.key != "starts":
+            raise ServiceValidationError("Select the Starts and run log sensor")
+        # Charge the current interval at the previous rate before changing the fit.
+        self.runtime.refresh()
+        try:
+            self.monitor.calibrate(start, volume, other, exclude)
+        except ValueError as err:
+            raise ServiceValidationError(str(err)) from err
+        self.runtime.refresh(force_save=True)

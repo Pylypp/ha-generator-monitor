@@ -69,7 +69,8 @@ not by their display names.
 - **Service:** hours remaining and the last 30 oil or spark plug service button
   presses. Correcting a reading is not a service event.
 
-The card is read-only. A reload of the integration preserves the logs. On an
+The card can record gas measurements when calibration is enabled. It cannot
+control hardware. A reload of the integration preserves the logs. On an
 upgrade from 0.1.0 existing engine hours and service settings remain unchanged.
 New counters and logs start when the new version observes activity; no past
 energy, starts or fuel consumption are inferred from the hour meter.
@@ -131,9 +132,9 @@ Check that the power source actually reports unavailable when it loses data:
 a frozen numeric state cannot be distinguished from a constant load.
 
 Fuel estimation is optional and **not a flow meter**. Choose petrol, diesel
-or LPG in litres, or natural gas in cubic metres. Enter an hourly rate measured
-at your representative load. Estimates use engine hours, including configured
-warm-up and cool-down, not electrical output. Price is per litre or m³ in
+or LPG in litres, or natural gas in cubic metres. By default, enter an hourly
+rate measured at your representative load. Fixed-rate estimates use engine
+hours, including configured warm-up and cool-down. Price is per litre or m³ in
 Home Assistant's configured currency. Zero disables cost estimates.
 
 **Example:** natural gas at 1.2 m³/h for 2 h 15 min produces an estimate of
@@ -147,6 +148,56 @@ the Home Assistant time zone. The **Starts and run log** sensor exposes the
 `runs` attribute with start and stop timestamps (Unix seconds), accounted
 seconds, metered seconds, kWh, average and peak watts, and per-fuel estimates.
 The stop timestamp is the observed stop, not the end of the grace period.
+
+### Calibrate natural gas from a household meter
+
+1. Select a **power** sensor under **Reconfigure**. Under **Configure**, select
+   **Natural gas** and enable **Calibrate natural gas from the run log**. The
+   hourly rate is now optional. Zero means no estimate until the first usable
+   measurement. Without power data, only a nonzero fallback rate is used.
+2. Note the meter reading including decimals just before starting the engine
+   and immediately after stopping it. Capture the whole cycle, including
+   warm-up and cool-down. Do not wait for the log to update to read the meter.
+3. Once the signal gap has expired (default 10 minutes), open **Run log**,
+   find the completed cycle by start and stop time and choose **Enter gas
+   readings**. Decimal commas and points both work.
+4. Enter the **total m³** used by the stove, boiler and other appliances
+   during that interval, not an hourly rate. If you do not know their usage,
+   check **Exclude**. The measurement stays in the log but does not train
+   the model. To correct it, re-enter both readings for the same cycle.
+
+![Calibration form with synthetic readings](examples/calibration.png)
+
+For example, `1203.615 − 1200.215 − 0.100 = 3.300 m³` for the generator.
+The card subtracts the meter readings locally. It sends only the difference,
+other consumption, exclusion flag and cycle reference to Home Assistant.
+These values are visible in HA to users with access to the relevant sensors.
+The sensor stores up to 30 accepted and 30 excluded samples per generator.
+The last 30 logged runs can be edited. Re-entering a sample replaces it.
+
+- The run log shows net m³, m³/h and, when energy is positive, m³/kWh.
+  Mixed-fuel runs are ineligible. Short runs (under 10 observed minutes),
+  runs missing more than 1% of power coverage or with more than 1% unaccounted
+  time are logged but excluded. Configured idle allowances count toward engine
+  time, not required power coverage.
+- Initially the model uses total net m³ divided by total hours. At least
+  three usable runs spanning **0.5 kW** or more in average power are required
+  for a duration-weighted straight-line fit of m³/h against kWh divided by
+  engine hours. A falling slope or negative intercept falls back to the mean.
+  A single operating point cannot establish idle consumption.
+- The model applies to **future intervals only**. Power outside the observed
+  range uses the nearest boundary rate, including estimated idle time. The
+  result is approximate, especially for varying loads. Existing estimates,
+  meter hours and costs are not rewritten or added to the measurements.
+- The card displays the observed load range. From five usable samples it
+  shows the mean absolute error (m³/h) when predicting each run from the
+  others. This is not a guarantee of accuracy on future runs.
+
+For automations, `generator_monitor.calibrate_gas` targets the **Starts and
+run log** sensor. Use the exact `start` from its `runs` attribute, `volume`
+(gross meter difference in m³), optional `other` (m³) and `exclude` (boolean).
+The offline demo `examples/preview.html?tab=history&gas` shows the form without
+saving or connecting to HA.
 
 ## Timing and alerts
 

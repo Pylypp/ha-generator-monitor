@@ -42,6 +42,24 @@ const words = {
   empty: ["No records yet", "Ще немає записів", "Пока нет записей"],
   records: ["Recorded service", "Журнал сервісу", "Журнал обслуживания"],
   measured: ["Metered", "Виміряно", "Измерено"],
+  gas: ["Gas calibration", "Калібрування газу", "Калибровка газа"],
+  gas_rate: ["Estimated m³/hour", "Оцінка за годину", "Оценка за час"],
+  gas_samples: ["Samples used", "Враховано вимірів", "Учтено замеров"],
+  fixed: ["Average rate", "Середня витрата", "Средний расход"],
+  curve: ["Load model", "За навантаженням", "По нагрузке"],
+  error: ["Validation MAE", "Середня абсолютна похибка", "Средняя абсолютная ошибка"],
+  reading: ["Enter gas readings", "Ввести покази газу", "Ввести показания газа"],
+  edit: ["Correct readings", "Уточнити покази", "Исправить показания"],
+  before: ["Before start", "До запуску", "До запуска"],
+  after: ["After stop", "Після зупинки", "После остановки"],
+  other: ["Stove, boiler and other use (m³)", "Плита, котел та інші прилади (м³)", "Плита, котёл и другие приборы (м³)"],
+  exclude: ["Exclude if other use is uncertain", "Не враховувати, якщо інші витрати невідомі", "Исключить, если другой расход неизвестен"],
+  excluded: ["Excluded", "Не враховано", "Исключён"],
+  incomplete: ["Log only: short cycle or missing data", "Лише журнал: короткий цикл або брак даних", "Только журнал: короткий цикл или пропуски данных"],
+  net: ["After deduction", "Після віднімання", "После вычета"],
+  save: ["Save", "Зберегти", "Сохранить"],
+  invalid: ["Check meter readings and deduction", "Перевірте покази та відрахування", "Проверьте показания и вычет"],
+  failed: ["Cannot save. Check permissions and cycle.", "Не вдалося зберегти. Перевірте права та цикл.", "Не удалось сохранить. Проверьте права и цикл."],
 };
 
 const escapeText = value => String(value).replaceAll("&", "&amp;")
@@ -91,6 +109,13 @@ const style = `
   .log .record{border-top:1px solid var(--line);padding-top:12px}
   .log .record:first-child{border:0;margin-top:0}
   .log .row{flex-wrap:wrap;gap:4px}.log small{margin-top:4px}
+  details{margin-top:8px}summary{cursor:pointer;font-weight:600;color:var(--primary-color,#167889)}
+  form{padding:12px;margin-top:10px;background:#8293a612;border-radius:10px}
+  form label{display:block;font-size:13px;min-width:0;margin-bottom:10px}
+  form input[type=text]{box-sizing:border-box;width:100%;padding:9px;border-radius:6px;
+    border:1px solid var(--line);background:var(--card-background-color,#fff);color:inherit;font-size:16px}
+  form button{background:#116c66;color:white;border-radius:6px;padding:8px 15px}
+  form button:disabled{opacity:.5}form output{font-size:13px}form .grid{grid-template-columns:1fr 1fr}
   @container (min-width:580px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}
     header,section{padding:24px 28px}.hero strong{font-size:42px}.hero .tail strong{font-size:32px}
     nav button{font-size:14px}.service-grid{display:grid;gap:24px;grid-template-columns:1fr 1fr}}
@@ -103,6 +128,21 @@ class GeneratorMonitorCard extends HTMLElement {
     super();
     this.attachShadow({mode: "open"});
     this.tab = "overview";
+    this.shadowRoot.addEventListener("input", event => {
+      const form = event.target.form;
+      if (!form) return;
+      const {volume, other} = this.gasValues(form);
+      const output = form.querySelector("output");
+      const valid = volume > other && volume <= 1000000;
+      output.classList.toggle("danger", !valid);
+      output.textContent = valid
+        ? `${this.t("net")}: ${(volume-other).toLocaleString(this._hass.language, {maximumFractionDigits:6})} m³`
+        : Number.isNaN(volume) ? "" : this.t("invalid");
+    });
+    this.shadowRoot.addEventListener("submit", event => {
+      event.preventDefault();
+      this.saveGas(event.target);
+    });
     this.shadowRoot.addEventListener("click", e => {
       const button = e.target.closest("button");
       if (button?.dataset.tab) {
@@ -116,6 +156,36 @@ class GeneratorMonitorCard extends HTMLElement {
         }));
       }
     });
+  }
+  gasValues(form) {
+    const read = key => {
+      const raw = form.elements.namedItem(key).value.trim().replace(",", ".");
+      return /^\d{1,9}(\.\d{1,6})?$/.test(raw) ? Math.round(Number(raw)*1e6) : NaN;
+    };
+    return {volume:(read("after") - read("before")) / 1e6, other:read("other") / 1e6};
+  }
+  async saveGas(form) {
+    const {volume, other} = this.gasValues(form);
+    const output = form.querySelector("output");
+    const button = form.querySelector("button");
+    if (!(volume > other && other >= 0 && volume <= 1000000)) {
+      output.textContent = this.t("invalid");
+      return;
+    }
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await this._hass.callService("generator_monitor","calibrate_gas",{
+        entity_id:this.states.starts.entity_id, start:Number(form.dataset.start),
+        volume, other, exclude:form.elements.namedItem("exclude").checked,
+      });
+      form.closest("details").open = false;
+      this.render();
+    } catch {
+      output.classList.add("danger");
+      output.textContent = this.t("failed");
+      button.disabled = false;
+    }
   }
   setConfig(config) {
     this.config = config;
@@ -154,6 +224,7 @@ class GeneratorMonitorCard extends HTMLElement {
     const lang = this._hass.language || "en";
     const index = {uk:1,ru:2}[lang.split("-")[0]] || 0;
     const t = key => words[key]?.[index] || "";
+    this.t = t;
     const num = (x, digits=2) => Number(x).toLocaleString(lang,{maximumFractionDigits:digits});
     const value = key => Number.isFinite(Number(s[key]?.state)) ? Number(s[key].state) : null;
     const unit = key => escapeText(s[key]?.attributes.unit_of_measurement || "");
@@ -192,19 +263,45 @@ class GeneratorMonitorCard extends HTMLElement {
       dateStyle:"short",timeStyle:"short",timeZone:this._hass.config?.time_zone,
     });
     const grid = keys => `<div class="grid">${keys.map(k => metric(k)).join("")}</div>`;
+    const gas = s.gas_samples?.attributes;
+    const profile = gas ? `<div class="block"><h3>${t("gas")}</h3>${grid(["gas_samples","gas_rate"])}
+      ${gas.low_kw == null ? "" : `<small>${t(gas.slope_m3_kwh ? "curve" : "fixed")} ·
+        ${num(gas.low_kw,3)}${gas.high_kw === gas.low_kw ? "" : "–"+num(gas.high_kw,3)} kW${gas.mae_m3_h == null ? "" :
+          ` · ${t("error")}: ${num(gas.mae_m3_h,3)} m³/h`}</small>`}</div>` : "";
+    const gasForm = r => {
+      if (!gas?.gas_runs?.includes(r.start)) return "";
+      const row = gas.samples.find(x => x.start === r.start);
+      const eligible = gas.eligible.includes(r.start);
+      const net = row ? row.volume - row.other : 0;
+      const input = (name,label,initial="") => `<label>${label}
+        <input type="text" inputmode="decimal" autocomplete="off" required
+          name="${name}" value="${escapeText(initial)}"></label>`;
+      return `${row ? `<small>${row.excluded ? t("excluded") : t("net")}: ${num(net,4)} m³
+        ${row.other ? ` (−${num(row.other,4)} m³)` : ""}
+        ${row.excluded ? "" : ` · ${num(net*3600/r.seconds,3)} m³/h${r.kwh > 0 ? ` · ${num(net/r.kwh,3)} m³/kWh` : ""}`}</small>` : ""}
+        <details name="gas-reading"><summary>${t(row?"edit":"reading")}</summary>
+          <form data-start="${Number(r.start)}">
+            <div class="grid">${input("before",t("before")+" (m³)")}${input("after",t("after")+" (m³)")}</div>
+            ${input("other",t("other"),row?.other ?? 0)}
+            <label><input type="checkbox" name="exclude" ${!eligible?"disabled checked":row?.excluded?"checked":""}>
+              ${t(eligible?"exclude":"incomplete")}</label>
+            <div class="pair"><button type="submit">${t("save")}</button><output class="danger"></output></div>
+          </form>
+        </details>`;
+    };
     let body;
     if (this.tab === "overview") {
       body = grid(["run_energy","energy","average","peak","frequency","span",...(s.power?["total"]:[]),"starts"]);
       if (s.fuel) body += `<div class="block"><h3>${t(meta.fuel)} · ${t("fuel")}</h3>
         <div class="grid">${metric("run_fuel","run_energy")}${metric("run_fuel_cost")}
           ${metric("fuel","fuel_total")}${metric("fuel_cost")}</div></div>`;
-      body += `<div class="block">${service}</div>`;
+      body += profile + `<div class="block">${service}</div>`;
     } else if (this.tab === "graphs") {
       body = `<small>${t("needHA")}</small>`;
     } else if (this.tab === "history") {
       const runs = s.starts?.attributes.runs || [];
       const max = Math.max(1,...runs.map(r => r.seconds));
-      body = grid(["starts_day","starts_month","starts_year","starts"]) +
+      body = grid(["starts_day","starts_month","starts_year","starts"]) + profile +
         `<div class="block"><h3>${t("completed")}</h3><div class="log">${runs.map(r =>
           `<div class="record"><div class="row"><b>${date(r.start)} → ${date(r.end)}</b>
             <strong>${duration(r.seconds)}</strong></div>${track(100*r.seconds/max)}
@@ -212,7 +309,7 @@ class GeneratorMonitorCard extends HTMLElement {
               ${t("peak")} ${num(r.peak_w)} W · ${t("measured")} ${duration(r.measured_seconds)}</small>`}
             ${Object.entries(r.fuels || {}).map(([fuel,row])=>`<small>${t(fuel)} ≈ ${num(row.quantity,3)}
               ${fuel==="natural_gas"?"m³":"L"}${row.cost?` · ${num(row.cost)} ${escapeText(this._hass.config?.currency || "")}`:""}</small>`).join("")}
-          </div>`).join("") || t("empty")}</div></div>`;
+          ${gasForm(r)}</div>`).join("") || t("empty")}</div></div>`;
     } else {
       const records = s.services?.attributes.records || [];
       body = `${service}<div class="block"><h3>${t("records")}</h3><div class="log">${records.map(r =>
@@ -220,6 +317,13 @@ class GeneratorMonitorCard extends HTMLElement {
         </div><small>${date(r.time)}</small></div>`).join("") || t("empty")}</div></div>`;
     }
     const scroll = this.shadowRoot.querySelector(".log")?.scrollTop || 0;
+    // Keep focus and unsaved readings across the 10-second HA updates.
+    if (this.tab === "history" && this.editingEntity === s.starts?.entity_id &&
+        this.shadowRoot.querySelector("details[open]")) {
+      this.shadowRoot.querySelector("header").outerHTML = head;
+      return;
+    }
+    this.editingEntity = s.starts?.entity_id;
     const graphKeys = ["power","frequency","run"].filter(k => s[k]);
     const graphIds = graphKeys.map(k => s[k].entity_id).join(",");
     if (this.tab === "graphs" && this.graph?.isConnected && this.graphIds === graphIds) {

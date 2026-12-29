@@ -7,6 +7,7 @@ from homeassistant.components import frontend
 from homeassistant.config_entries import ConfigEntryState, SOURCE_USER
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
@@ -219,4 +220,64 @@ async def test_energy_overload_fuel_and_dashboard_metadata(hass, freezer):
     assert float(sensor("fuel").state) == 1.2
     assert sensor("starts").attributes["runs"][0]["kwh"] == 1.25
     assert sensor("starts_year").state == "1"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_calibrate_from_run_log_action_and_reload(hass, freezer):
+    hass.states.async_set("sensor.hz", "0")
+    hass.states.async_set("sensor.ac", "3000")
+    entry = await setup(hass, power="sensor.ac")
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    options = {key.schema: key.default() for key in flow["data_schema"].schema}
+    options.update(calibrate_gas=True, fuel="diesel", fuel_price=8)
+    invalid = await hass.config_entries.options.async_configure(flow["flow_id"], options)
+    assert invalid["errors"]["calibrate_gas"] == "gas_needs_power"
+    options["fuel"] = "natural_gas"
+    await hass.config_entries.options.async_configure(flow["flow_id"], options)
+    await hass.async_block_till_done()
+
+    def sensor(key):
+        return entity(hass, entry, "sensor", key)
+
+    hass.states.async_set("sensor.hz", "50")
+    await hass.async_block_till_done()
+    assert sensor("gas_rate").state == "unknown"
+    freezer.tick(timedelta(hours=1))
+    hass.states.async_set("sensor.hz", "0")
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(minutes=11))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    start = sensor("starts").attributes["runs"][0]["start"]
+    assert sensor("gas_samples").attributes["eligible"] == [start]
+
+    async def record(target="starts", **kwargs):
+        await hass.services.async_call(
+            DOMAIN, "calibrate_gas",
+            {"entity_id": sensor(target).entity_id, "start": start, "volume": 1.5,
+             "other": 0.2, **kwargs}, blocking=True,
+        )
+        await hass.async_block_till_done()
+
+    with pytest.raises(ServiceValidationError):
+        await record("total")
+    with pytest.raises(ServiceValidationError):
+        await record(other=1.5)
+    await record(exclude=True)
+    assert sensor("gas_samples").state == "0"
+    await record()
+    assert sensor("gas_samples").state == "1"
+    assert sensor("gas_samples").attributes["low_kw"] == 3
+    assert len(sensor("gas_samples").attributes["samples"]) == 1
+    assert sensor("fuel").state == "unknown"
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    hass.states.async_set("sensor.hz", "50")
+    await hass.async_block_till_done()
+    assert float(sensor("gas_rate").state) == pytest.approx(1.3)
+    freezer.tick(timedelta(minutes=30))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert float(sensor("run_fuel").state) == pytest.approx(0.65)
+    assert float(sensor("run_fuel_cost").state) == pytest.approx(5.2)
     assert await hass.config_entries.async_unload(entry.entry_id)

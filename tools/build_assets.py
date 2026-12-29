@@ -39,6 +39,7 @@ def translations():
             return {k: values[index] for k, values in labels[key].items()}
 
         text = group("text")
+        action = group("action")
         form = {"title": text["title"], "description": text["description"], "data": group("inputs")}
         data = {
             "config": {
@@ -48,7 +49,17 @@ def translations():
             },
             "options": {
                 "step": {"init": {"title": text["options"], "data": group("options")}},
-                "error": {key: text[key] for key in ("after_first", "needs_rate")},
+                "error": {key: text[key] for key in ("after_first", "needs_rate", "gas_needs_power")},
+            },
+            "services": {
+                "calibrate_gas": {
+                    "name": action["name"],
+                    "description": action["description"],
+                    "fields": {
+                        key: {"name": action[key], "description": action[f"{key}_description"]}
+                        for key in ("start", "volume", "other", "exclude")
+                    },
+                }
             },
             "selector": {"fuel": {"options": group("fuel")}},
             "entity": {

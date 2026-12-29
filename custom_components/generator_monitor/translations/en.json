@@ -63,14 +63,40 @@
           "overload_percent": "Load warning above (%)",
           "overload_seconds": "Load warning delay (s)",
           "fuel": "Estimate fuel use",
-          "fuel_rate": "Consumption (L/h or m³/h for natural gas)",
+          "calibrate_gas": "Calibrate natural gas from the run log",
+          "fuel_rate": "Rate (L/h or m³/h; fallback during calibration, 0 = none)",
           "fuel_price": "Price per L or m³ in HA currency (0 = off)"
         }
       }
     },
     "error": {
       "after_first": "Set the second reminder later than the first, or set it to zero.",
-      "needs_rate": "Enter the hourly rate or disable fuel estimates."
+      "needs_rate": "Enter the hourly rate or disable fuel estimates.",
+      "gas_needs_power": "Select natural gas and configure a power sensor."
+    }
+  },
+  "services": {
+    "calibrate_gas": {
+      "name": "Calibrate gas consumption",
+      "description": "Select the Starts and run log sensor. A new sample replaces the old one for the same cycle.",
+      "fields": {
+        "start": {
+          "name": "Cycle start",
+          "description": "Exact Unix timestamp from runs.start, including fractions."
+        },
+        "volume": {
+          "name": "Meter difference",
+          "description": "Final minus initial reading, in m³."
+        },
+        "other": {
+          "name": "Other appliances",
+          "description": "Gas used by other appliances over this interval in m³."
+        },
+        "exclude": {
+          "name": "Exclude from calibration",
+          "description": "Keep the reading without updating the model from it."
+        }
+      }
     }
   },
   "selector": {
@@ -148,6 +174,12 @@
       },
       "fuel": {
         "name": "Estimated fuel"
+      },
+      "gas_samples": {
+        "name": "Gas calibration samples"
+      },
+      "gas_rate": {
+        "name": "Estimated gas flow"
       },
       "run_fuel": {
         "name": "Estimated cycle fuel"

@@ -5,6 +5,11 @@ import logging
 from math import isfinite
 from pathlib import Path
 
+try:
+    import probatio as vol
+except ImportError:
+    import voluptuous as vol
+
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -14,6 +19,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_track_state_change_event, async_track_time_change, async_track_time_interval,
 )
+from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import PowerConverter
@@ -29,6 +35,15 @@ CARD_URL = "/generator_monitor/generator-monitor-card.js"
 
 async def async_setup(hass: HomeAssistant, config) -> bool:
     """Serve only the bundled module. Do not rewrite any Lovelace dashboard."""
+    async_register_platform_entity_service(
+        hass, DOMAIN, "calibrate_gas", entity_domain="sensor", func="async_calibrate_gas",
+        schema={
+            vol.Required("start"): vol.Coerce(float),
+            vol.Required("volume"): vol.Coerce(float),
+            vol.Optional("other", default=0): vol.Coerce(float),
+            vol.Optional("exclude", default=False): bool,
+        },
+    )
     if "frontend" in hass.config.components:
         from homeassistant.components.frontend import add_extra_js_url
 

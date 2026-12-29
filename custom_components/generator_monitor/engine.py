@@ -4,6 +4,8 @@ from collections import deque
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 
+from . import calibration
+
 HISTORY_LIMIT = 30
 FUELS = ("off", "petrol", "diesel", "lpg", "natural_gas")
 
@@ -27,6 +29,7 @@ class Settings:
     fuel: str = "off"
     fuel_rate: float = 0
     fuel_price: float = 0
+    calibrate_gas: bool = False
 
 
 @dataclass
@@ -52,6 +55,9 @@ class Meter:
     services: list[dict] = field(default_factory=list)
     starts: int = 0
     periods: dict = field(default_factory=dict)
+    gas_samples: list[dict] = field(default_factory=list)
+    gas_cycle: bool | None = None
+    warmup_seconds: float = 0
 
     @property
     def hours(self) -> float:
@@ -64,6 +70,7 @@ class Monitor:
     def __init__(self, settings: Settings, saved: dict | None = None, tz=timezone.utc):
         self.settings = settings
         self.meter = Meter(**(saved or {}))
+        self._fit_gas()
         self.tz = tz
         self.running: bool | None = None
         self.power: float | None = None
@@ -77,6 +84,33 @@ class Monitor:
 
     def snapshot(self) -> dict:
         return asdict(self.meter)
+
+    def _fit_gas(self):
+        self.gas_model = calibration.fit(self.meter.gas_samples)
+        self.gas_error = calibration.validation_error(self.meter.gas_samples)
+
+    def calibrate(self, start, volume, other, exclude):
+        """A correction replaces an observation, never a second vote for the same run."""
+        if self.settings.fuel != "natural_gas" or not self.settings.calibrate_gas:
+            raise ValueError("Enable natural gas calibration first")
+        run = next((r for r in self.meter.history if r["start"] == start), None)
+        if run is None:
+            raise ValueError("The selected run is not in this generator's log")
+        row = calibration.sample(run, volume, other, exclude)
+        # Logging an uncertain reading must not evict a valid calibration point.
+        samples = [r for r in self.meter.gas_samples if r["start"] != start]
+        same_group = [r for r in samples if r["excluded"] == row["excluded"]]
+        limit = HISTORY_LIMIT if row["excluded"] else calibration.MAX_SAMPLES
+        if len(same_group) >= limit:
+            samples.remove(same_group[-1])
+        self.meter.gas_samples = [row, *samples]
+        self._fit_gas()
+
+    def fuel_rate(self, watts):
+        s = self.settings
+        if s.fuel == "natural_gas" and s.calibrate_gas and self.gas_model and watts is not None:
+            return self.gas_model.rate(watts / 1000)
+        return s.fuel_rate or None
 
     def remaining(self, part: str) -> float:
         return (
@@ -107,11 +141,16 @@ class Monitor:
             if self.meter.periods.get(key, {}).get("period") != period:
                 self.meter.periods[key] = {"period": period, "count": 0}
 
-    def _fuel(self, seconds):
+    def _fuel(self, seconds, watts):
         s = self.settings
-        if s.fuel == "off" or not s.fuel_rate or not seconds:
+        if not seconds:
             return
-        quantity = seconds * s.fuel_rate / 3600
+        if s.fuel != "natural_gas":
+            self.meter.gas_cycle = False
+        rate = self.fuel_rate(watts)
+        if s.fuel == "off" or rate is None:
+            return
+        quantity = seconds * rate / 3600
         for ledger in (self.meter.fuel_totals, self.meter.run_fuels):
             row = ledger.setdefault(s.fuel, {"quantity": 0, "cost": 0})
             row["quantity"] += quantity
@@ -121,8 +160,8 @@ class Monitor:
         m = self.meter
         cooldown = self.settings.cooldown * 60
         m.seconds += cooldown
-        self._fuel(cooldown)
-        m.history.insert(0, {
+        self._fuel(cooldown, 0)
+        record = {
             "start": m.started, "end": m.stopped, "seconds": round(m.run + cooldown),
             "measured_seconds": round(m.measured_seconds),
             "kwh": round(m.run_energy, 5) if m.measured_seconds else None,
@@ -131,11 +170,20 @@ class Monitor:
                 fuel: {key: round(value, 4) for key, value in row.items()}
                 for fuel, row in m.run_fuels.items()
             },
-        })
+        }
+        if m.gas_cycle or "natural_gas" in m.run_fuels:
+            record.update(
+                gas_cycle=m.gas_cycle if m.gas_cycle is not None else set(m.run_fuels) == {"natural_gas"},
+                idle_seconds=m.warmup_seconds + cooldown,
+                gap_seconds=round(max(0, m.stopped - m.started - m.run)),
+            )
+        m.history.insert(0, record)
         del m.history[HISTORY_LIMIT:]
         m.run = m.run_energy = m.measured_seconds = 0
         m.peak = None
         m.run_fuels = {}
+        m.gas_cycle = None
+        m.warmup_seconds = 0
         m.in_cycle = False
         m.stopped = None
         m.cooling_stage = 0
@@ -146,7 +194,7 @@ class Monitor:
             seconds = max(0, now - self._previous)
             m.seconds += seconds
             m.run += seconds
-            self._fuel(seconds)
+            self._fuel(seconds, self.power)
             # The last valid reading describes the interval ending now, not the next one.
             if self.power is not None:
                 kwh = self.power * seconds / 3_600_000
@@ -167,7 +215,9 @@ class Monitor:
                 m.started = now - s.warmup * 60
                 m.run = s.warmup * 60
                 m.seconds += m.run
-                self._fuel(m.run)
+                m.gas_cycle = s.fuel == "natural_gas"
+                m.warmup_seconds = m.run
+                self._fuel(m.run, 0)
                 m.starts += 1
                 for counter in m.periods.values():
                     counter["count"] += 1
