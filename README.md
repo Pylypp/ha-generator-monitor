@@ -25,16 +25,13 @@ notification can delay or prevent a reminder.
 
 ## Install
 
-Requires Home Assistant **2026.2.3** or newer. This is a HACS **custom
-repository**, not a default catalog entry.
+Requires Home Assistant **2026.2.3** or newer.
 
-1. [Open the repository in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=Pylypp&repository=ha-generator-monitor&category=integration)
-   or open **HACS → ⋮ → Custom repositories**. Enter
-   `https://github.com/Pylypp/ha-generator-monitor`, select **Integration** and
-   choose **Add**.
-2. Find **Generator Monitor** in HACS, download it and restart Home Assistant.
+1. Search for **Generator Monitor** in **Marketplace** (**HACS** on older versions).
+2. Download the integration and restart Home Assistant.
 3. [Add Generator Monitor](https://my.home-assistant.io/redirect/config_flow_start/?domain=generator_monitor)
-   or open **Settings → Devices & services → Add integration**.
+   or go to **Settings → Devices & services → Add integration** and select
+   **Generator Monitor**.
 
 For a manual install, copy `custom_components/generator_monitor` into your
 Home Assistant configuration's `custom_components` directory, restart and
