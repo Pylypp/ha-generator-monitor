@@ -1,9 +1,20 @@
 # Generator Monitor for Home Assistant
 
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5)](https://github.com/hacs/default/pull/17568)
+[![Latest release](https://img.shields.io/github/v/release/Pylypp/ha-generator-monitor)](https://github.com/Pylypp/ha-generator-monitor/releases/latest)
+[![Home Assistant 2026.2.3 or newer](https://img.shields.io/badge/Home%20Assistant-2026.2.3%2B-18BCF2)](#install)
+[![HACS and Hassfest validation](https://img.shields.io/github/actions/workflow/status/Pylypp/ha-generator-monitor/validate.yml?branch=main&label=HACS%20%26%20Hassfest)](https://github.com/Pylypp/ha-generator-monitor/actions/workflows/validate.yml)
+[![MIT license](https://img.shields.io/github/license/Pylypp/ha-generator-monitor)](LICENSE)
+
 Track engine hours, cooling breaks and maintenance using sensors already in Home
 Assistant. Get an alert if the engine is running but the battery keeps draining,
 or if the grid returns and the generator is still running. No generator-specific
 API, cloud account or YAML is required.
+
+Generator Monitor is a community integration in the **default HACS catalog**.
+You don't need to add a custom repository.
+
+[![Open Generator Monitor in Marketplace (HACS)](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Pylypp&repository=ha-generator-monitor&category=integration)
 
 ![Overview of output, engine hours, energy, fuel and maintenance](examples/overview.png)
 
